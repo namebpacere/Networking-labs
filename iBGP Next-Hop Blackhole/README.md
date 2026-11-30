@@ -1,5 +1,8 @@
-
 # iBGP Next-Hop Blackhole
+The architecture is as shown
+
+<img width="647" height="320" alt="image" src="https://github.com/user-attachments/assets/6465d71f-b939-4b53-8d73-8faa1ca2c78a" />
+
 
 **Issue:** Users behind the internal router cannot reach the external test address (`1.1.1.1/32`, which is R1's loopback), even though the BGP neighbor sessions are up.
   
@@ -11,7 +14,7 @@
 
 **Routing Table (RIB) State:** Because the next-hop cannot be reached, the route is not added to the RIB, causing a "blackhole".
    
-   <img width="551" height="72" alt="image" src="https://github.com/user-attachments/assets/12d7d23c-41b2-4149-b55f-f5796cb7df67" />
+   <img width="1146" height="72" alt="image" src="https://github.com/user-attachments/assets/12d7d23c-41b2-4149-b55f-f5796cb7df67" />
 
 When a border router learns a route from an outside network (eBGP) and shares it with an internal router in the same network (iBGP), it keeps the outside router's IP as the next-hop by default.
 
