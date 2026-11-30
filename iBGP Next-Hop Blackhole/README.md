@@ -1,20 +1,19 @@
-# iBGP Next-Hop Blackhole
+## iBGP Next-Hop Blackhole
 The architecture is as shown
 
-<img width="647" height="320" alt="image" src="https://github.com/user-attachments/assets/6465d71f-b939-4b53-8d73-8faa1ca2c78a" />
-
+<img width="636" height="296" alt="image" src="https://github.com/user-attachments/assets/033d1e3d-9fe3-4633-bb36-d338af087037" />
 
 **Issue:** Users behind the internal router cannot reach the external test address (`1.1.1.1/32`, which is R1's loopback), even though the BGP neighbor sessions are up.
   
 **BGP Table State:** The route `1.1.1.1/32` appears in the internal router's BGP database (its list of learned routes), but is not marked as usable (`>` best path is missing) because the "next-hop" IP is marked inaccessible. As you can see on the picture, the next hop is R1's ip on the eBGP link to R2 and the internal router has no route to reach that ip.
 
-`show ip bgp` and `show ip bgp 1.1.1.1` commands result on the internal router (R3) : 
+`show ip bgp` and `show ip bgp 1.1.1.1` results on the internal router (R3) : 
 
 <img width="1146" height="443" alt="image" src="https://github.com/user-attachments/assets/e1a0a99c-27b5-43fa-a8c4-862974dcd6c7" />
 
 **Routing Table (RIB) State:** Because the next-hop cannot be reached, the route is not added to the RIB, causing a "blackhole".
    
-   <img width="1146" height="72" alt="image" src="https://github.com/user-attachments/assets/12d7d23c-41b2-4149-b55f-f5796cb7df67" />
+   <img width="551" height="72" alt="image" src="https://github.com/user-attachments/assets/12d7d23c-41b2-4149-b55f-f5796cb7df67" />
 
 When a border router learns a route from an outside network (eBGP) and shares it with an internal router in the same network (iBGP), it keeps the outside router's IP as the next-hop by default.
 
@@ -37,4 +36,4 @@ The internal router learns the route to R1 via eBGP from R2 and R1 learns about 
 
 <img width="519" height="74" alt="image" src="https://github.com/user-attachments/assets/013650f1-eb8e-486a-b118-ababe9e3fc88" />
 
-**Prevention:** Always configure `next-hop-self` on border routers sending external routes to internal BGP peers, and keep external link subnets out of the internal routing protocol.
+# Prevention: Always configure `next-hop-self` on border routers sending external routes to internal BGP peers, and keep external link subnets out of the internal routing protocol.
