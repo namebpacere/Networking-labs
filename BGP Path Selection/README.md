@@ -18,7 +18,7 @@ R1 advertises its lo1 now `11.11.11.11`
 This lab demonstrates how BGP attributes can be used to influence traffic flow in a multi-homed network.
 
 1. **Outbound Traffic Engineering:** Make AS 65002 prefer Upstream A (R1) when reaching external destinations.
-2. **Inbound Traffic Engineering:** Encourage external networks to reach AS 65002 through Upstream B (R4).
+2. **Inbound Traffic Engineering:** Encourage external networks to reach AS 12002 through Upstream B (R4).
 
 ### 1. Outbound Traffic Engineering: Local Preference
 
@@ -31,7 +31,7 @@ Local Preference is a BGP attribute used within an Autonomous System to influenc
 route-map R2-UPSTREAM-A permit 10
  set local-preference 200
 
-router bgp 65002
+router bgp 12002
  address-family ipv4
   neighbor 10.0.12.1 route-map R2-UPSTREAM-A in
 ```
@@ -59,7 +59,7 @@ This artificially increases the AS_PATH length of the direct path through R1, ma
 route-map R2-UPSTREAM-BACK-A permit 10
  set as-path prepend 12002 12002
 
-router bgp 65002
+router bgp 12002
  address-family ipv4
   neighbor 10.0.12.1 route-map R2-UPSTREAM-BACK-A out
 ```
@@ -83,6 +83,7 @@ show ip bgp
 **Result:** External traffic destined for `3.3.3.3/32` is encouraged to enter AS 12002 through R4 rather than directly through R1.
 
 As you can see in this trace route command from the internal router, this ping goes to R2 (`10.0.23.2`) and then to R1 (`10.0.12.1`)
+
 <img width="323" height="74" alt="Capture d&#39;écran 2026-12-01 165250" src="https://github.com/user-attachments/assets/1eb8c004-5cb7-4215-a902-63e03cb9c35e" />
 
 But from R1, the ping goes to R4 (`10.0.13.2`), to R2 (`10.0.42.2`) and then to the internal router (`10.0.23.1`)
