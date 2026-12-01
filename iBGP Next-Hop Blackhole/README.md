@@ -38,4 +38,11 @@ The internal router learns the route to R1 via eBGP from R2 and R1 learns about 
 
 **Prevention: Always configure `next-hop-self` on border routers sending external routes to internal BGP peers, and keep external link subnets out of the internal routing protocol.**
 
-(you can dowload the gns3 file for this lab, all routers use the image 'c7200-adventerprisek9-mz.153-3.XB12.image')
+### Lab Environment
+
+- **Platform:** GNS3
+- **Routing Protocol:** BGP (eBGP and iBGP)
+- **Internal Routing Protocol:** OSPF
+- **Router Image:** `c7200-adventerprisek9-mz.153-3.XB12.image`
+
+The GNS3 project file is available for download.
