@@ -45,21 +45,12 @@
                 "z": 0
             },
             {
-                "drawing_id": "ef87b964-1ac8-4633-9e11-af9fef8ff2ee",
-                "locked": false,
-                "rotation": 0,
-                "svg": "<svg width=\"315.4285714285712\" height=\"73.0714285714285\"><ellipse cx=\"157\" rx=\"158\" cy=\"36\" ry=\"37\" fill=\"#ffffff\" fill-opacity=\"1.0\" stroke-width=\"2\" stroke=\"#000000\" /></svg>",
-                "x": -810,
-                "y": -446,
-                "z": 0
-            },
-            {
                 "drawing_id": "2f4cbc8e-682d-430c-b4e5-a24941e2aff9",
                 "locked": false,
                 "rotation": 0,
                 "svg": "<svg width=\"46\" height=\"24\"><text font-family=\"TypeWriter\" font-size=\"10.0\" font-weight=\"bold\" fill=\"#000000\" fill-opacity=\"1.0\">eBGP </text></svg>",
-                "x": -667,
-                "y": -482,
+                "x": -627,
+                "y": -379,
                 "z": 2
             },
             {
@@ -108,15 +99,6 @@
                 "z": 2
             },
             {
-                "drawing_id": "f25a1ca8-b1dc-4e6c-97b3-c27fe949c437",
-                "locked": false,
-                "rotation": 23,
-                "svg": "<svg width=\"314.0646452206744\" height=\"79.0\"><ellipse cx=\"157\" rx=\"158\" cy=\"39\" ry=\"40\" fill=\"#ffffff\" fill-opacity=\"1.0\" stroke-width=\"2\" stroke=\"#000000\" /></svg>",
-                "x": -798,
-                "y": -432,
-                "z": 0
-            },
-            {
                 "drawing_id": "ccc8343f-be86-47f8-a5a9-223e6242db30",
                 "locked": false,
                 "rotation": 0,
@@ -132,6 +114,51 @@
                 "svg": "<svg width=\"97\" height=\"24\"><text font-family=\"TypeWriter\" font-size=\"10.0\" font-weight=\"bold\" fill=\"#000000\" fill-opacity=\"1.0\">10.0.13.0/30 </text></svg>",
                 "x": -536,
                 "y": -345,
+                "z": 2
+            },
+            {
+                "drawing_id": "d0fc6af6-431c-458a-97d3-f941c9c59d1d",
+                "locked": false,
+                "rotation": 0,
+                "svg": "<svg width=\"364\" height=\"237\"><rect width=\"364\" height=\"237\" fill=\"#aaffff\" fill-opacity=\"1.0\" stroke-width=\"2\" stroke=\"#000000\" /></svg>",
+                "x": -805,
+                "y": -464,
+                "z": 0
+            },
+            {
+                "drawing_id": "8cce373a-e635-4d76-9f64-f98cf080e919",
+                "locked": false,
+                "rotation": 0,
+                "svg": "<svg width=\"24\" height=\"24\"><text font-family=\"TypeWriter\" font-size=\"10.0\" font-weight=\"bold\" fill=\"#000000\" fill-opacity=\"1.0\">.2 </text></svg>",
+                "x": -800,
+                "y": -384,
+                "z": 2
+            },
+            {
+                "drawing_id": "8e178a88-7987-4ef9-9670-82fbfc029943",
+                "locked": false,
+                "rotation": 0,
+                "svg": "<svg width=\"24\" height=\"24\"><text font-family=\"TypeWriter\" font-size=\"10.0\" font-weight=\"bold\" fill=\"#000000\" fill-opacity=\"1.0\">.1 </text></svg>",
+                "x": -559,
+                "y": -278,
+                "z": 2
+            },
+            {
+                "drawing_id": "df517be7-ef09-415c-bdf0-6acdc8195f3c",
+                "locked": false,
+                "rotation": 0,
+                "svg": "<svg width=\"24\" height=\"24\"><text font-family=\"TypeWriter\" font-size=\"10.0\" font-weight=\"bold\" fill=\"#000000\" fill-opacity=\"1.0\">.2 </text></svg>",
+                "x": -526,
+                "y": -318,
+                "z": 2
+            },
+            {
+                "drawing_id": "a67b187c-43f2-451b-9565-af50812ee179",
+                "locked": false,
+                "rotation": 0,
+                "svg": "<svg width=\"24\" height=\"24\"><text font-family=\"TypeWriter\" font-size=\"10.0\" font-weight=\"bold\" fill=\"#000000\" fill-opacity=\"1.0\">.1 </text></svg>",
+                "x": -512,
+                "y": -384,
                 "z": 2
             }
         ],
@@ -223,8 +250,8 @@
                             "rotation": 0,
                             "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
                             "text": "g2/0",
-                            "x": 60,
-                            "y": 56
+                            "x": 72,
+                            "y": 64
                         },
                         "node_id": "d5f97220-cce5-449d-9ba9-ad8f726ef0fe",
                         "port_number": 0
@@ -259,8 +286,8 @@
                             "rotation": 0,
                             "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
                             "text": "g1/0",
-                            "x": 36,
-                            "y": -9
+                            "x": 41,
+                            "y": -22
                         },
                         "node_id": "c5dc9844-ef5e-4ee7-8977-9b2b5a887580",
                         "port_number": 0
@@ -500,12 +527,12 @@
                 "label": {
                     "rotation": 0,
                     "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
-                    "text": "R3",
-                    "x": 6,
-                    "y": -23
+                    "text": "R4",
+                    "x": 59,
+                    "y": 28
                 },
                 "locked": false,
-                "name": "R3",
+                "name": "R4",
                 "node_id": "c5dc9844-ef5e-4ee7-8977-9b2b5a887580",
                 "node_type": "dynamips",
                 "port_name_format": "Ethernet{0}",
@@ -554,7 +581,7 @@
                 "symbol": ":/symbols/affinity/circle/blue/router.svg",
                 "template_id": "16274736-0799-4341-876f-8b0febd4f60a",
                 "width": 60,
-                "x": -535,
+                "x": -536,
                 "y": -290,
                 "z": 1
             }
