@@ -1,41 +1,114 @@
-## iBGP Next-Hop Blackhole
-The architecture is as shown
+## BGP Traffic Engineering – Local Preference & AS-Path Prepending
 
-<img width="636" height="296" alt="image" src="https://github.com/user-attachments/assets/033d1e3d-9fe3-4633-bb36-d338af087037" />
+The architecture is based on the previous one.
 
-**Issue:** Users behind the internal router cannot reach the external test address (`1.1.1.1/32`, which is R1's loopback), even though the BGP neighbor sessions are up.
-  
-**BGP Table State:** The route `1.1.1.1/32` appears in the internal router's BGP database (its list of learned routes), but is not marked as usable (`>` best path is missing) because the "next-hop" IP is marked inaccessible. As you can see on the picture, the next hop is R1's ip on the eBGP link to R2 and the internal router has no route to reach that ip.
+<img width="711" height="320" alt="image" src="https://github.com/user-attachments/assets/a60b8a6c-184a-4291-a1d7-b067c2fb3ec9" />
 
-`show ip bgp` and `show ip bgp 1.1.1.1` results on the internal router (R3) : 
 
-<img width="1146" height="443" alt="image" src="https://github.com/user-attachments/assets/e1a0a99c-27b5-43fa-a8c4-862974dcd6c7" />
+- **AS 12001:** R1: Upstream A
+- **AS 12002:** R2: Border Router, R3: Internal Router
+- **AS 12003:** R4: Upstream B
 
-**Routing Table (RIB) State:** Because the next-hop cannot be reached, the route is not added to the RIB, causing a "blackhole".
-   
-   <img width="551" height="72" alt="image" src="https://github.com/user-attachments/assets/12d7d23c-41b2-4149-b55f-f5796cb7df67" />
+R1 and R4 are both connected to R2, and an additional eBGP session between R1 and R4 allows them to exchange routes.
+R4 advertises its lo0 1.1.1.1 (same as R1) and lo1 44.44.44.44
+R1 advertises its lo1 now 11.11.11.11
 
-When a border router learns a route from an outside network (eBGP) and shares it with an internal router in the same network (iBGP), it keeps the outside router's IP as the next-hop by default.
+### Lab Objectives
 
-**Missing Path:** The internal routing protocol (IGP, such as OSPF in this case) was not configured to advertise the link between the border router and the outside router. This could have solve the issue but we think that this was not the best way to correct it for all cases.
+This lab demonstrates how BGP attributes can be used to influence traffic flow in a multi-homed network.
 
-So BGP refuses to put a route into the active routing table if the next-hop IP is unreachable, preventing broken forwarding paths.
+1. **Outbound Traffic Engineering:** Make AS 65002 prefer Upstream A (R1) when reaching external destinations.
+2. **Inbound Traffic Engineering:** Encourage external networks to reach AS 65002 through Upstream B (R4).
 
- **The Fix:** Configured `next-hop-self` on the border router (R2) for its internal BGP neighbor so it replaces the outside next-hop with its own internal IP address.
-And that's the command :
-`neighbor 10.0.23.1 next-hop-self` (has to be inside the ipv4 address familly though)
+### 1. Outbound Traffic Engineering: Local Preference
 
-**Verification:** After refreshing BGP:
-Command :
-`clear ip bgp 10.2.23.1 soft out` (in priveleged exec mode)
-the internal router had a route to the external test address which was 1.1.1.1, R1's loopback and was marked usable because the next hop was now R2's 10.0.23.2.
+**Issue:** By default, BGP selects the best path according to its best-path selection algorithm. Without an explicit routing policy, AS 12002 may not use the upstream link we want for outgoing traffic.
+Local Preference is a BGP attribute used within an Autonomous System to influence which exit point is preferred for outbound traffic. A higher Local Preference value is preferred.
 
-<img width="547" height="131" alt="image" src="https://github.com/user-attachments/assets/ecb75c14-be73-4e7d-96b7-cfd770797053" />
+**The Fix:** We configured a route-map on R2 to assign a Local Preference of 200 (100 is the default) to routes received from Upstream A (R1).
 
-The internal router learns the route to R1 via eBGP from R2 and R1 learns about R3 from R2's advertised network (10.0.23.0/30, for this lab).
+```cisco
+route-map R2-UPSTREAM-A permit 10
+ set local-preference 200
 
-<img width="519" height="74" alt="image" src="https://github.com/user-attachments/assets/013650f1-eb8e-486a-b118-ababe9e3fc88" />
+router bgp 65002
+ address-family ipv4
+  neighbor 10.0.12.1 route-map R2-UPSTREAM-A in
+```
 
-**Prevention: Always configure `next-hop-self` on border routers sending external routes to internal BGP peers, and keep external link subnets out of the internal routing protocol.**
+**Verification:**
 
-(you can dowload the gns3 file for this lab, all routers use the image 'c7200-adventerprisek9-mz.153-3.XB12.image')
+```cisco
+show ip bgp
+```
+<img width="505" height="199" alt="Capture d&#39;écran 2026-12-01 164608" src="https://github.com/user-attachments/assets/59b74882-ff88-4ea1-9462-647604d26a4a" />
+
+The result is that R2 will prefers the route to `1.1.1.1/32` learned through R1, because its Local Preference is 200 instead of 100. So Outbound traffic from AS 12002 destined for `1.1.1.1/32` will use R1 as its preferred exit point.
+
+### 2. Inbound Traffic Engineering: AS-Path Prepending
+
+**Issue:** Controlling inbound traffic is different from controlling outbound traffic. Local Preference is a local attribute and is not propagated to external AS. Therefore, changing Local Preference on R2 cannot directly influence how external networks choose their paths toward AS 12002.
+When a route is advertised through eBGP, the advertising router adds its own AS number to the beginning of the AS_PATH attribute.
+BGP generally prefers a shorter AS_PATH when the preceding best-path criteria are equal.
+
+**The Fix:** We configured AS-Path Prepending on R2 when advertising the internal prefix `3.3.3.3/32` to Upstream A (R1).
+
+This artificially increases the AS_PATH length of the direct path through R1, making the alternative path through R4 more attractive.
+
+```cisco
+route-map R2-UPSTREAM-BACK-A permit 10
+ set as-path prepend 12002 12002
+
+router bgp 65002
+ address-family ipv4
+  neighbor 10.0.12.1 route-map R2-UPSTREAM-BACK-A out
+```
+
+**Expected AS_PATH comparison at R1:**
+
+| Available path | AS_PATH |
+|---|---|
+| Directly through R2 | `12002 12002 12002` |
+| Through R4 | `12003 12002 ` |
+
+The direct path contains the additional AS repetitions introduced by the prepend (12002 12002). Assuming other relevant BGP attributes and policies are equal, R1 should prefer the shorter path through R4.
+
+**Verification:**
+
+```cisco
+show ip bgp
+```
+<img width="514" height="173" alt="image" src="https://github.com/user-attachments/assets/a33f61ca-ae2c-4be4-9b95-96423e6d0aba" />
+
+**Result:** External traffic destined for `3.3.3.3/32` is encouraged to enter AS 12002 through R4 rather than directly through R1.
+
+As you can see in this trace route command from the internal router, this ping goes to R2 (10.0.23.2) and then to R1 (10.0.12.1)
+<img width="323" height="74" alt="Capture d&#39;écran 2026-12-01 165250" src="https://github.com/user-attachments/assets/1eb8c004-5cb7-4215-a902-63e03cb9c35e" />
+
+But from R1, the ping goes to R4 (10.0.13.2), to R2 (10.0.42.2) and then to the internal router (10.0.23.1)
+<img width="320" height="86" alt="Capture d&#39;écran 2026-12-01 165353" src="https://github.com/user-attachments/assets/9a3cd5f4-058a-4699-8d91-1ac49795d388" />
+
+Without the traffic engineering, the ping from R1 to 3.3.3.3 would have gone directly to R2 because R1 receives the 3.3.3.3/32 from 2 different sources : R2 with AS PATH 12002 and R4 with AS PATH 12003 12002. Since the AS PATH from R2 is lower, this path would have been prefered.
+
+### Conclusion
+By combining Local Preference and AS-Path Prepending, we can independently influence the preferred exit and entry paths of an Autonomous System.
+
+### Important Considerations
+
+- Local Preference influences outbound path selection within an AS.
+- AS-Path Prepending influences how external ASes may select an inbound path.
+- BGP best-path selection considers multiple attributes. AS-Path length alone does not guarantee the selected route.
+- Route-maps must be applied in the correct direction: `in` for received routes and `out` for advertised routes.
+- The additional eBGP session between R1 and R4 is necessary in this topology to demonstrate the alternative path.
+
+
+
+### Lab Environment
+
+- **Platform:** GNS3
+- **Routing Protocol:** BGP (eBGP and iBGP)
+- **Internal Routing Protocol:** OSPF
+- **Router Image:** `c7200-adventerprisek9-mz.153-3.XB12.image`
+
+The GNS3 project file is available for download.
+
