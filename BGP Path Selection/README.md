@@ -43,7 +43,7 @@ show ip bgp
 ```
 <img width="505" height="199" alt="Capture d&#39;écran 2026-12-01 164608" src="https://github.com/user-attachments/assets/59b74882-ff88-4ea1-9462-647604d26a4a" />
 
-The result is that R2 will prefers the route to `1.1.1.1/32` learned through R1, because its Local Preference is `200` instead of `100`. So Outbound traffic from AS `12002` destined for `1.1.1.1/32` will use R1 as its preferred exit point.
+The result is that R2 prefers now the route to `1.1.1.1/32` learned through R1, because its Local Preference is `200` instead of `100`. So Outbound traffic from AS `12002` destined for `1.1.1.1/32` will use R1 as its preferred exit point.
 
 ### 2. Inbound Traffic Engineering: AS-Path Prepending
 
@@ -87,6 +87,7 @@ As you can see in this trace route command from the internal router, this ping g
 <img width="323" height="74" alt="Capture d&#39;écran 2026-12-01 165250" src="https://github.com/user-attachments/assets/1eb8c004-5cb7-4215-a902-63e03cb9c35e" />
 
 But from R1, the ping goes to R4 (`10.0.13.2`), to R2 (`10.0.42.2`) and then to the internal router (`10.0.23.1`)
+
 <img width="320" height="86" alt="Capture d&#39;écran 2026-12-01 165353" src="https://github.com/user-attachments/assets/9a3cd5f4-058a-4699-8d91-1ac49795d388" />
 
 ## Proof by Removal
@@ -112,7 +113,7 @@ A traceroute from R1 to 3.3.3.3 now follows the direct path through R2.
 
 <img width="286" height="75" alt="Capture d&#39;écran 2026-12-01 170013" src="https://github.com/user-attachments/assets/41025009-b392-4a9f-aa4f-bed1f7dc49a8" />
 
-When AS Prepending reconfigured, you should see that R1 prefers going through R4 to reach `3.3.3.3/32` again, like what we had in the begining
+Once the prepend is reconfigured, R1 prefers the path through R4 again, as at the beginning
 
 ### Conclusion
 Conclusion: Removing the prepend makes R1 prefer R2. Restoring it makes R1 prefer R4 again. This confirms the impact of AS-Path Prepending on inbound traffic engineering.
