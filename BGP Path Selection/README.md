@@ -17,8 +17,8 @@ R1 advertises its lo1 now `11.11.11.11`
 
 This lab demonstrates how BGP attributes can be used to influence traffic flow in a multi-homed network.
 
-1. **Outbound Traffic Engineering:** Make AS 65002 prefer Upstream A (R1) when reaching external destinations.
-2. **Inbound Traffic Engineering:** Encourage external networks to reach AS 12002 through Upstream B (R4).
+1. **Outbound Traffic Engineering:** Make AS `12002` prefer Upstream A (R1) when reaching external destinations.
+2. **Inbound Traffic Engineering:** Encourage external networks to reach AS `12002` through Upstream B (R4).
 
 ### 1. Outbound Traffic Engineering: Local Preference
 
@@ -43,7 +43,7 @@ show ip bgp
 ```
 <img width="505" height="199" alt="Capture d&#39;écran 2026-12-01 164608" src="https://github.com/user-attachments/assets/59b74882-ff88-4ea1-9462-647604d26a4a" />
 
-The result is that R2 will prefers the route to `1.1.1.1/32` learned through R1, because its Local Preference is `200` instead of `100`. So Outbound traffic from AS `12002` destined for `1.1.1.1/32` will use R1 as its preferred exit point.
+The result is that R2 prefers now the route to `1.1.1.1/32` learned through R1, because its Local Preference is `200` instead of `100`. So Outbound traffic from AS `12002` destined for `1.1.1.1/32` will use R1 as its preferred exit point.
 
 ### 2. Inbound Traffic Engineering: AS-Path Prepending
 
@@ -87,12 +87,36 @@ As you can see in this trace route command from the internal router, this ping g
 <img width="323" height="74" alt="Capture d&#39;écran 2026-12-01 165250" src="https://github.com/user-attachments/assets/1eb8c004-5cb7-4215-a902-63e03cb9c35e" />
 
 But from R1, the ping goes to R4 (`10.0.13.2`), to R2 (`10.0.42.2`) and then to the internal router (`10.0.23.1`)
+
 <img width="320" height="86" alt="Capture d&#39;écran 2026-12-01 165353" src="https://github.com/user-attachments/assets/9a3cd5f4-058a-4699-8d91-1ac49795d388" />
 
-Without the traffic engineering, the ping from R1 to `3.3.3.3` would have gone directly to R2 because R1 receives the `3.3.3.3/32` from 2 different sources : R2 with AS PATH `12002` and R4 with AS PATH `12003 12002`. Since the AS PATH from R2 is lower, this path would have been prefered.
+## Proof by Removal
+
+We will verify that AS-Path Prepending is responsible for making R1 prefer the path through R4.
+
+Remove the prepend on R2 and refresh the advertisements:
+
+```
+router bgp 12002
+ address-family ipv4
+  no neighbor 10.0.12.1 route-map R2-UPSTREAM-BACK-A out
+clear ip bgp 10.0.12.1 soft out
+```
+
+On R1, as you can see the best path is the one to R2:
+
+<img width="508" height="176" alt="Capture d&#39;écran 2026-12-01 165906" src="https://github.com/user-attachments/assets/db9cd98e-f1ab-45ae-94b5-5817d4fcb5f8" />
+
+Without the traffic engineering, the ping from R1 to `3.3.3.3` would have gone directly to R2 because R1 receives the `3.3.3.3/32` from 2 different sources : R2 with AS PATH `12002` (Best Path) and R4 with AS PATH `12003 12002`.
+
+A traceroute from R1 to 3.3.3.3 now follows the direct path through R2.
+
+<img width="286" height="75" alt="Capture d&#39;écran 2026-12-01 170013" src="https://github.com/user-attachments/assets/41025009-b392-4a9f-aa4f-bed1f7dc49a8" />
+
+Once the prepend is reconfigured, R1 prefers the path through R4 again, as at the beginning
 
 ### Conclusion
-By combining Local Preference and AS-Path Prepending, we can independently influence the preferred exit and entry paths of an Autonomous System.
+Conclusion: Removing the prepend makes R1 prefer R2. Restoring it makes R1 prefer R4 again. This confirms the impact of AS-Path Prepending on inbound traffic engineering.
 
 ### Important Considerations
 
