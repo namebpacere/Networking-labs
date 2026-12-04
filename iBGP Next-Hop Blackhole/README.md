@@ -32,7 +32,7 @@ the internal router had a route to the external test address which was 1.1.1.1, 
 
 <img width="547" height="131" alt="image" src="https://github.com/user-attachments/assets/ecb75c14-be73-4e7d-96b7-cfd770797053" />
 
-The internal router learns the route to R1 via eBGP from R2 and R1 learns about R3 from R2's advertised network (10.0.23.0/30, for this lab).
+The internal router learns the route to R1 via iBGP from R2 and R1 learns about R3 from R2's advertised network (10.0.23.0/30, for this lab).
 
 <img width="519" height="74" alt="image" src="https://github.com/user-attachments/assets/013650f1-eb8e-486a-b118-ababe9e3fc88" />
 
