@@ -2,7 +2,8 @@
 
 The architecture builds on the previous one.
 
-image
+<img width="385" height="278" alt="image" src="https://github.com/user-attachments/assets/dd986253-9f25-4714-bd9a-63ca492ff653" />
+
 
 *R1 and R4 are now interconnected through a new WAN router R5; the tunnel runs over the WAN, BGP on the R2 side unchanged and note that the direct link between R1 and R4 has been removed. Howevere configs were kept*
 
