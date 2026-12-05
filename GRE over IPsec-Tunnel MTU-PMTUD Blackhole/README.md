@@ -1,160 +1,159 @@
-# BGP Communities & Route Filtering
+# GRE over IPsec: Tunnel MTU & the PMTUD Blackhole
 
-The architecture is the same as the previous one.
+The architecture builds on the previous one.
 
-R2 has been configured with a new loopback: lo2 `22.22.22.22/32`, advertised to neighbors via BGP
+image
 
-- **AS 12001:** R1: Upstream A
-- **AS 12002:** R2: Border Router, R3: Internal Router
-- **AS 12003:** R4: Upstream B
+*R1 and R4 are now interconnected through a new WAN router R5; the tunnel runs over the WAN, BGP on the R2 side unchanged and note that the direct link between R1 and R4 has been removed. Howevere configs were kept*
 
-## Lab Objectives
+**R5:** WAN transit router: only static routing
 
-This lab demonstrates how BGP communities carry routing policy between autonomous systems, and what happens silently when that transport breaks.
+Links: R1–R5 (`10.0.51.0/30`), R5–R4 (`10.0.54.0/30`). Tunnel: R1–R4, `172.16.14.0/30`.
 
-## 1. Outbound Tagging: Communities on R2
+### Lab Objectives
 
-**Issue:** Applying a different policy per prefix with prefix-lists does not scale. An upstream should not need to know our topology to treat our prefixes correctly; the prefixes should carry their own classification. BGP communities are transitive tags attached to routes for exactly this purpose.
+1. **Outbound protection:** build a GRE-over-IPsec tunnel between R1 and R4 across the WAN.
+2. **A Break:** R5's MTU is lower than normal, an *informative* failure appears, which can turn into a *silent* blackhole.
+3. **The Fix:** size the tunnel MTU and clamp TCP MSS
 
-**The Fix:** We classified R2's two loopbacks (`3.3.3.3/32` and `22.22.22.22/32` with a route-map and enabled community transmission toward both upstreams:
+### 1. Building the WAN and the Tunnel
 
+R5 has been addressed according to the topology diagram and configured with the following static routes:
 ```
-ip prefix-list LP-100 seq 10 permit 3.3.3.3/32
-ip prefix-list LP-200 seq 10 permit 22.22.22.22/32
-
-route-map TO-R1 permit 10
- match ip address prefix-list LP-100
- set community 12002:100
-route-map TO-R1 permit 20
- match ip address prefix-list LP-200
- set community 12002:200
-
-router bgp 12002
- address-family ipv4
-  network 22.22.22.22 mask 255.255.255.255
-  neighbor 10.0.12.1 send-community
-  neighbor 10.0.12.1 route-map TO-R1 out
+ip route 11.11.11.11 255.255.255.255 10.0.51.1
+ip route 44.44.44.44 255.255.255.255 10.0.54.1
 ```
 
-## 2. Inbound Policy on R1: Communities Instead of Prefixes
-
-**The Fix:** R1 reads the tags and sets Local Preference accordingly
+Below is a sample configuration for the tunnel on R1:
 
 ```
-ip community-list LP-50 permit 12002:100
-ip community-list LP-200 permit 12002:200
+crypto isakmp policy 10
+ encryption aes 256
+ authentication pre-share
+ group 14
+ exit
+crypto isakmp key cisco address 44.44.44.44
+crypto ipsec transform-set GRE-T esp-aes 256 esp-sha-hmac
+ mode transport
+ exit
+crypto map GRE-M local-address Loopback1
+crypto map GRE-M 10 ipsec-isakmp
+ set peer 44.44.44.44
+ set transform-set GRE-T
+ match address 101
 
-route-map FROM-R2 permit 10
- match community LP-200
- set local-preference 200
-route-map FROM-R2 permit 20
- match community LP-50
- set local-preference 50
-route-map FROM-R2 permit 30
+interface Tunnel0
+ ip address 172.16.14.1 255.255.255.252
+ tunnel source Loopback1
+ tunnel destination 44.44.44.44
 
-router bgp 12001
- address-family ipv4
-  neighbor 10.0.12.2 route-map FROM-R2 in
+interface GigabitEthernet2/0
+ crypto map GRE-M
+
+access-list 101 permit gre host 11.11.11.11 host 44.44.44.44
+ip route 44.44.44.44 255.255.255.255 10.0.51.2
 ```
 
-Without the final `permit 30`, an implicit deny at the end of the route-map would reject every prefix that carries neither community.
+Three details decided whether the tunnel works at all:
 
-## 3. Verification
+- **The crypto map goes on the physical interface, not on Tunnel0.** First attempt had it on Tunnel0: the IKE identity became `172.16.14.1` while the peer key expects `11.11.11.11`. In this case `show crypto isakmp sa` stayed empty, `outbound spi: 0x0`, `#pkts encaps: 0`, no error anywhere.
+- **The proxy ACL must be GRE between the loopbacks, mirrored on both sides.** One-way ACL = one-way encryption: encaps counters move, decaps never.
+- **`tunnel path-mtu-discovery` needs to be added under the configuration of the tunnel interface** : because it allows to copy the inner DF bit to the outer header and let the tunnel learn the path MTU
 
-On R1, both prefixes arrive with their tags and receive their intended Local Preference:
+### 2. Baseline: tunnel smaller than the wire
 
-`show ip bgp community`
+The interface MTU is logically at 1500 bytes
 
-<img width="467" height="130" alt="Capture d&#39;écran 2026-12-02 183751" src="https://github.com/user-attachments/assets/67e16998-51fe-4f12-8010-ccf3cd278552" />
+```ping 172.16.14.2 source Tu0 size 1400 df-bit```
 
+<img width="948" height="172" alt="image" src="https://github.com/user-attachments/assets/23ee662a-aacc-4811-87ae-66d95f1c44eb" />
 
-`show ip bgp 3.3.3.3/32`
+```show ip int tu0 | include MTU```                  
 
-<img width="855" height="374" alt="image" src="https://github.com/user-attachments/assets/5d68378e-cc7e-487a-ab22-f0047371e088" />
+<img width="193" height="40" alt="image" src="https://github.com/user-attachments/assets/ec74def3-a676-446a-8abd-f11ec80a4c67" />
 
+```show crypto ipsec sa```
 
-`show ip bgp 22.22.22.22/32`
+<img width="952" height="559" alt="image" src="https://github.com/user-attachments/assets/81fa4ddd-dff4-41c6-9131-e2481caf6947" />
 
-<img width="855" height="374" alt="image" src="https://github.com/user-attachments/assets/c729f70c-b2b3-4eab-8c26-da16d9e527df" />
+- GRE adds **24 bytes** (20 outer IP + 4 GRE): That's why the MTU of the tunnel was 1476 bytes. 1500 − 24 = 1476.
+- ESP (AES-256/SHA-1, transport) overhead: the static display says 42 (`plaintext mtu 1458`), but was found to be lower after mesure
 
+### 3. Incident Stage 1: R5 `ip mtu 1400`
 
-## 4. Incident A: Missing send-community
-
+The hardware `mtu` command cannot go below 1500 on this platform (`MTU size in bytes <1500-4470>`), so the impairment uses the L3 check:
+Under both WAN interfaces of R5:
 ```
-router bgp 12002
- address-family ipv4
-  no neighbor 10.0.12.1 send-community
-clear ip bgp 10.0.12.1 soft out
-```
-
-On R1, the routes arrive, the session stays up, no log is generated but the Communities field is now empty, so `FROM-R2` no longer matches, and Local Preference falls back to the default 100 for both prefixes.
-
-For the `3.3.3.3/32`
-
-<img width="876" height="354" alt="image" src="https://github.com/user-attachments/assets/41975bad-e49e-4b12-9a23-7219b58bcfe8" />
-
-For the `22.22.22.22/32`
-
-<img width="875" height="353" alt="image" src="https://github.com/user-attachments/assets/279f97cf-5247-4d7c-bb73-969555391788" />
-
-
-That's because communities are optional adn travel in the UPDATE only if `send-community` is configured on the neighbor. 
-
-**Fix:** Simply added `neighbor 10.0.12.1 send-community` + `clear ip bgp 10.0.12.1 soft out` and we fall back to the baseline (3. Verification)
-
-## 5. Incident B: no-export
-
-The well-known community `no-export` instructs the receiving AS to never re-advertise the route to another eBGP peer. R1 uses it to publish `11.11.11.11/32` (lo1) to R2 while forbidding R2 from passing it to R4:
-
-```
-ip prefix-list BLK-11 permit 11.11.11.11/32
-
-route-map BLK-11-MAP permit 10
- match ip address prefix-list BLK-11
- set community no-export
-
-router bgp 12001
- address-family ipv4
-  neighbor 10.0.12.2 send-community
-  neighbor 10.0.12.2 route-map BLK-11-MAP out
+ ip mtu 1400
 ```
 
-**Before the policy**, R4 held two paths for `11.11.11.11/32`: the direct one via R1 (`12001`) and the re-advertised one via R2 (`12002 12001`).
+The DF sweep finds the exact boundary:
 
-On R4 we can see the two paths:
+```ping 172.16.14.2 source Tu0 size 1338 df-bit```
 
-<img width="473" height="212" alt="Capture d&#39;écran 2026-12-02 191447" src="https://github.com/user-attachments/assets/23fb57ca-936c-425e-92a9-bc17df026855" />
+<img width="1201" height="159" alt="image" src="https://github.com/user-attachments/assets/fe67e74e-2b6b-48b9-be91-0acead357b08" />
 
-**After the policy**, R2 still receives and uses the route (for its own traffic), but never re-advertises it. On R4:
+```ping 172.16.14.2 source Tu0 size 1339 df-bit```
 
-So R4 has now only route to `11.11.11.11/32`, the one he learns directly from R1:
+<img width="1201" height="159" alt="image" src="https://github.com/user-attachments/assets/7cbd62e8-1810-4f19-958c-e6e4f6cbe61f" />
+
+Notice the log `CRYPTO_ENGINE: locally-sourced pkt w/DF bit set is too big, ip->tl=1363, mtu=1362`. Without the `tunnel path-mtu-discovery` command, it wouldn't appear
+
+- `ip->tl=1363` = inner 1339 + 24 GRE; `mtu=1362` = the engine limit = **1400 (learned path MTU) − 38 (ESP)**. 
+
+So `1338 + 24 (GRE) + 38 (ESP) = 1400` = R5's MTU   -> passes
+And `1339 + 24 (GRE) + 38 (ESP) = 1401` > 1400       -> rejected, informatively
+
+This is PMTUD working end to end: R5 dropped the packet *and* sent ICMP Type 3 Code 4; the tunnel learned and now defends locally. The learning is visible in the **IPsec SA**, not the interface (`show ip int tu0` still says 1476 because that value is static config):
+
+| `show crypto ipsec sa` | After `clear crypto sa` | After the 1339 df-bit ping |
+|---|---|---|
+| `path mtu` | 1500 | **1400** |
+| `plaintext mtu` | 1458 | **1362** |
+
+### 4. Incident Stage 2: the blackhole
+
+On both R5's WAN interfaces, lets there is the command below applied:
 ```
-show ip bgp 11.11.11.11
+ no ip unreachables
 ```
 
-<img width="416" height="123" alt="Capture d&#39;écran 2026-12-02 194333" src="https://github.com/user-attachments/assets/057cf2f2-8281-4c05-81bf-302f2e6d8f17" />
+After wiping the tunnel's memory (the learned MTU lives in the SA) and retry the ping with this time a size of 1400 bytes:
 
-**Restore:** If we remove the route-map from the neighbor and `clear ip bgp 10.0.12.2 soft out`; R4 sees the second path again.
+```
+R1# clear crypto sa
+R1# ping 172.16.14.2 source Tu0 size 1400 df-bit
+```
 
-<img width="473" height="212" alt="Capture d&#39;écran 2026-12-02 191447" src="https://github.com/user-attachments/assets/23fb57ca-936c-425e-92a9-bc17df026855" />
+<img width="401" height="92" alt="image" src="https://github.com/user-attachments/assets/7ff2ce21-647b-4528-b265-57be2d999f3f" />
 
+See what we get. Nothing. 
+- A blackhole signature: **pure timeouts**, no logs
+- `path mtu` **stuck at 1500** (the fresh SA cannot learn) The failure repeats forever. Inner packets of ~1339–1438 bytes pass R1's checks, go out encrypted at ~1500 (GRE encapsulation + ESP encrytion), exceed R5's 1400 and die with zero signal. Small packets still flow, nothing logs. Users could say "some transfers work, others just hang."
 
-## Conclusion
+### 5. The Fix: Size the Tunnel, Clamp the MSS
 
-Communities let an AS carry its routing policy inside its routes instead of hard-coding per-prefix policies on every peer. Two failure modes matter operationally: a missing `send-community`, which silently strips the policy transport, and `no-export`, which is honored by every compliant peer and contains propagation by design.
+Both dynamic defenses (PMTUD learning, R5's ICMP) need the network's cooperation. The fix removes that dependency:
+On R1 and R4, under the configuration of the tunnel interface: 
+```
+ ip mtu 1300
+ ip tcp adjust-mss 1260
+```
 
-## Important Considerations
+- **`ip mtu 1300`** protects everything transiting the tunnel: oversized inner packets are rejected locally, before GRE, before encryption, no ICMP needed.
+- **`ip tcp adjust-mss 1260`** protects the hosts: they negotiate MSS 1460 on their 1500-MTU LANs and know nothing about the tunnel. Their handshake passes (small packets), then full-size segments die in the blackhole. The clamp rewrites the MSS in the SYN so endpoints never exceed 1260 payload: 1260 + 20 TCP + 20 IP = **1300 = the tunnel's `ip mtu`**.
+- **Why 1300 and not the measured 1338?** 1338 has zero margin and is only valid while ICMP flows. 1300 + 24 + 38 = 1362 ≤ 1400 with 38 bytes of margin: if the provider (R5) lowers MTU further, the tunnel still fits.
 
-- Communities are optional transitive attributes: without `send-community`, they are stripped and policies keyed on them silently stop matching — no session drop, no log.
-- Route-maps end with an implicit deny; a community-based inbound policy needs an explicit final `permit` for untagged routes.
-- `no-export` is well-known: it propagates only within the receiving AS (iBGP) and never crosses another eBGP boundary.
-- Communities use the format `AS:NN` by convention; they are conventions, not enforced
-- 
-## Lab Environment
+### Important Considerations
+
+- **MSS clamping** (`ip tcp adjust-mss`) only protects TCP whose SYN crosses the router; UDP relies on `ip mtu` alone. General rule when the path MTU is unknowable: `ip mtu` caps the tunnel, clamping caps the hosts, both are local condiguration.
+- GNS3 does not enforce the 1500-byte physical MTU on emulated links (a 1476-byte inner ping left as ~1542 bytes on the wire and passed). It didn't feel right at first but yeah its a *simulation*
+
+### Lab Environment
 
 - **Platform:** GNS3
-- **Routing Protocol:** BGP (eBGP and iBGP)
-- **Internal Routing Protocol:** OSPF
+- **Routing Protocol:** static (WAN) — BGP unchanged on the R1/R4/R2 side
+- **Tunnel:** GRE over IPsec (IKEv1, pre-shared key, ESP transport mode, AES-256/SHA-1)
 - **Router Image:** `c7200-adventerprisek9-mz.153-3.XB12.image`
 
 The GNS3 project file is available for download.
